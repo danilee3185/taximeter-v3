@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TaxiMeter GT ULTRA PRO 2000</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#facc15">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+    
+    <style>
+        :root { --gold: #facc15; --bg: #0b1120; --panel: #111827; --panel-glass: rgba(17, 24, 39, 0.95); --success: #10b981; --danger: #ef4444; --warning: #f59e0b; --estimate: #8b5cf6; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background: var(--bg); color: white; overflow-x: hidden; min-height: 100vh; }
+        header { background: var(--panel); padding: 16px; text-align: center; font-weight: bold; font-size: 20px; border-bottom: 2px solid var(--gold); position: sticky; top: 0; z-index: 1000; }
+        nav { display: flex; background: var(--panel); position: sticky; top: 60px; z-index: 999; }
+        nav button { flex: 1; padding: 14px; border: none; background: transparent; color: #94a3b8; font-weight: bold; cursor: pointer; font-size: 14px; }
+        nav button.active { color: var(--gold); border-bottom: 3px solid var(--gold); background: rgba(250, 204, 21, 0.1); }
+        .screen { display: none; padding: 12px; max-width: 600px; margin: 0 auto; animation: fadeIn 0.3s ease; }
+        .screen.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        #map { height: 250px; border-radius: 16px; border: 2px solid var(--gold); margin-bottom: 12px; }
+        .panel { background: var(--panel-glass); padding: 16px; border-radius: 16px; border: 1px solid rgba(250, 204, 21, 0.2); }
+        .fare { font-size: 48px; text-align: center; color: var(--gold); font-weight: bold; margin: 10px 0; }
+        .profile-selector { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 15px; }
+        .profile-btn { background: #1f2937; border: 1px solid #374151; color: #9ca3af; padding: 10px 5px; border-radius: 10px; font-weight: bold; }
+        .profile-btn.active { background: var(--gold); color: black; }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 15px 0; }
+        .stat-card { background: #1f2937; padding: 10px; border-radius: 12px; text-align: center; }
+        .stat-card .value { font-size: 18px; font-weight: bold; color: var(--gold); }
+        .stat-card .label { font-size: 10px; color: #9ca3af; }
+        .net-profit { color: #4ade80; font-weight: bold; text-align: center; padding: 10px; background: rgba(74, 222, 128, 0.1); border-radius: 10px; }
+        .search-bar { display: flex; gap: 8px; margin: 10px 0; }
+        .search-input { flex: 1; padding: 12px; border-radius: 10px; background: #1f2937; color: white; border: 1px solid #374151; }
+        .search-btn { background: var(--estimate); color: white; border: none; border-radius: 10px; padding: 0 20px; }
+        .suggestions { background: #1f2937; border-radius: 10px; max-height: 200px; overflow-y: auto; display: none; border: 1px solid var(--gold); }
+        .suggestion-item { padding: 12px; border-bottom: 1px solid #374151; }
+        .controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+        button { padding: 14px 5px; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; }
+        .btn-start { background: var(--success); color: white; }
+        .btn-pause { background: var(--warning); color: white; }
+        .btn-stop { background: var(--danger); color: white; }
+        .emergency-btn { background: #991b1b; color: white; width: 100%; margin-top: 15px; padding: 12px; border-radius: 12px; }
+        .estimate-card { background: linear-gradient(135deg, #1e1b4b, #111827); border: 2px solid var(--estimate); border-radius: 16px; padding: 15px; margin: 10px 0; display: none; }
+        .estimate-card.show { display: block; }
+        .float-widget { position: fixed; bottom: 20px; right: 20px; background: var(--panel); border: 2px solid var(--gold); border-radius: 16px; padding: 15px; display: none; z-index: 9999; min-width: 180px; }
+        .float-widget.show { display: block; }
+        .history-item { background: #1f2937; padding: 12px; border-radius: 10px; margin-bottom: 8px; border-left: 3px solid var(--gold); }
+    </style>
+</head>
+<body>
+
+<header>🚖 TAXIMETER GT ULTRA PRO 2000</header>
+
+<nav>
+    <button id="nav-driver" class="active" onclick="showScreen('driver')">VIAJE</button>
+    <button id="nav-finance" onclick="showScreen('finance')">FINANZAS</button>
+    <button id="nav-maint" onclick="showScreen('maint')">MANTENIMIENTO</button>
+    <button id="nav-settings" onclick="showScreen('settings')">CONFIG</button>
+</nav>
+
+<div id="driver" class="screen active">
+    <div id="map"></div>
+    <div class="panel">
+        <div class="profile-selector">
+            <button class="profile-btn active" id="prof-normal" onclick="setProfile('normal')">Taxi</button>
+            <button class="profile-btn" id="prof-frecuente" onclick="setProfile('frecuente')">Cliente</button>
+            <button class="profile-btn" id="prof-ejecutivo" onclick="setProfile('ejecutivo')">VIP</button>
+        </div>
+        <div class="fare" id="fare">Q0.00</div>
+        <div class="stats-grid">
+            <div class="stat-card"><div class="value" id="distance">0.00</div><div class="label">KM</div></div>
+            <div class="stat-card"><div class="value" id="time">0</div><div class="label">MIN</div></div>
+            <div class="stat-card"><div class="value" id="speed">0</div><div class="label">KM/H</div></div>
+        </div>
+        <div class="net-profit" id="netProfit">Neta: Q0.00</div>
+    </div>
+    <div class="search-bar">
+        <input type="text" id="destInput" class="search-input" placeholder="Destino..." oninput="searchDestinations(this.value)">
+    </div>
+    <div id="suggestions" class="suggestions"></div>
+    <div id="estimateCard" class="estimate-card">
+        <div id="estimateDetails"></div>
+        <button class="search-btn" style="width:100%; margin-top:10px" onclick="shareEstimate()">Enviar WhatsApp</button>
+    </div>
+    <div class="controls">
+        <button class="btn-start" onclick="startTrip()">INICIAR</button>
+        <button class="btn-pause" onclick="pauseTrip()">PAUSA</button>
+        <button class="btn-stop" onclick="endTrip()">FIN</button>
+    </div>
+    <button class="emergency-btn" onclick="sendEmergency()">⚠️ ALERTA DE SEGURIDAD</button>
+</div>
+
+<div id="finance" class="screen">
+    <div class="panel">
+        <h3>RESUMEN HOY</h3>
+        <div id="statsNet" style="font-size:24px; color:var(--success)">Q0.00</div>
+        <h3 style="margin-top:20px">HISTORIAL</h3>
+        <div id="historyList"></div>
+    </div>
+</div>
+
+<div id="maint" class="screen">
+    <div class="panel">
+        <h3>MANTENIMIENTO</h3>
+        <input type="text" id="maintDesc" class="search-input" style="width:100%" placeholder="Descripción">
+        <input type="number" id="maintAmount" class="search-input" style="width:100%" placeholder="Costo Q">
+        <button class="btn-start" style="width:100%" onclick="addMaintenance()">Agregar</button>
+        <div id="maintenanceList" style="margin-top:20px"></div>
+    </div>
+</div>
+
+<div id="settings" class="screen">
+    <div class="panel">
+        <h3>TARIFAS</h3>
+        <label>Base Q</label><input type="number" id="cfg-base" value="10">
+        <label>Por KM Q</label><input type="number" id="cfg-km" value="5">
+        <label>Por MIN Q</label><input type="number" id="cfg-min" value="1">
+        <button class="btn-start" style="width:100%" onclick="saveSettings()">Guardar</button>
+    </div>
+</div>
+
+<div id="floatWidget" class="float-widget">
+    <div id="floatFare" style="font-size:24px; color:var(--gold)">Q0.00</div>
+    <div id="floatDist">0.00 km</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+<script>
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }
+
+    let map, marker, watchId, timer, wakeLock = null;
+    let active = false, paused = false, distance = 0, minutes = 0, fare = 0;
+    let lastLat = null, lastLon = null, currentProfile = 'normal';
+    let settings = { base: 10, km: 5, min: 1, kpg: 45, fuel: 34.50 };
+    let history = JSON.parse(localStorage.getItem('taxi_history')) || [];
+    let maintenance = JSON.parse(localStorage.getItem('taxi_maintenance')) || [];
+
+    window.onload = () => {
+        initMap();
+        loadSettings();
+    };
+
+    async function toggleWakeLock(on) {
+        try {
+            if (on && 'wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); }
+            else if (wakeLock) { wakeLock.release(); wakeLock = null; }
+        } catch (e) {}
+    }
+
+    function initMap() {
+        map = L.map('map', { zoomControl: false }).setView([14.63, -90.50], 13);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(map);
+        navigator.geolocation.getCurrentPosition(pos => {
+            lastLat = pos.coords.latitude; lastLon = pos.coords.longitude;
+            map.setView([lastLat, lastLon], 16);
+            marker = L.circleMarker([lastLat, lastLon], { radius: 8, color: '#facc15' }).addTo(map);
+        });
+    }
+
+    function showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.getElementById('nav-'+id).classList.add('active');
+        if (id === 'driver') setTimeout(() => map.invalidateSize(), 200);
+        if (id === 'finance') updateFinance();
+    }
+
+    function setProfile(p) {
+        currentProfile = p;
+        document.querySelectorAll('.profile-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('prof-'+p).classList.add('active');
+    }
+
+    function startTrip() {
+        if (active) return;
+        active = true; distance = 0; minutes = 0;
+        toggleWakeLock(true);
+        watchId = navigator.geolocation.watchPosition(updateGPS, null, { enableHighAccuracy: true });
+        timer = setInterval(() => { if (!paused) { minutes++; updateFare(); } }, 60000);
+        document.getElementById('floatWidget').classList.add('show');
+    }
+
+    function pauseTrip() { paused = !paused; toggleWakeLock(!paused); }
+
+    function endTrip() {
+        active = false;
+        toggleWakeLock(false);
+        navigator.geolocation.clearWatch(watchId);
+        clearInterval(timer);
+        saveTrip();
+        document.getElementById('floatWidget').classList.remove('show');
+    }
+
+    function updateGPS(pos) {
+        if (!active || paused) return;
+        const { latitude, longitude, speed } = pos.coords;
+        if (marker) marker.setLatLng([latitude, longitude]);
+        document.getElementById('speed').innerText = speed ? Math.round(speed * 3.6) : 0;
+        if (lastLat && lastLon) {
+            const d = map.distance([latitude, longitude], [lastLat, lastLon]) / 1000;
+            if (d > 0.005) distance += d;
+        }
+        lastLat = latitude; lastLon = longitude;
+        updateFare();
+    }
+
+    function updateFare() {
+        fare = settings.base + (distance * settings.km) + (minutes * settings.min);
+        document.getElementById('fare').innerText = `Q${fare.toFixed(2)}`;
+        document.getElementById('distance').innerText = distance.toFixed(2);
+        document.getElementById('time').innerText = minutes;
+        document.getElementById('floatFare').innerText = `Q${fare.toFixed(2)}`;
+        document.getElementById('floatDist').innerText = `${distance.toFixed(2)} km`;
+    }
+
+    function saveTrip() {
+        history.unshift({ date: new Date().toLocaleString(), fare: fare.toFixed(2), km: distance.toFixed(2) });
+        localStorage.setItem('taxi_history', JSON.stringify(history));
+    }
+
+    function updateFinance() {
+        const list = document.getElementById('historyList');
+        list.innerHTML = history.map(h => `<div class="history-item"><b>${h.date}</b><br>Q${h.fare} - ${h.km}km</div>`).join('');
+    }
+
+    function sendEmergency() {
+        if (!lastLat) return alert("GPS no listo");
+        const msg = `⚠️ AUXILIO! Mi ubicación: https://www.google.com/maps?q=${lastLat},${lastLon}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`);
+    }
+
+    function saveSettings() {
+        settings.base = parseFloat(document.getElementById('cfg-base').value);
+        localStorage.setItem('taxi_cfg', JSON.stringify(settings));
+        alert("Guardado");
+    }
+
+    function loadSettings() {
+        const s = localStorage.getItem('taxi_cfg');
+        if (s) settings = JSON.parse(s);
+    }
+</script>
+</body>
+</html>

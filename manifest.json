@@ -1,0 +1,25 @@
+{
+  "name": "TaxiMeter GT ULTRA PRO 2000",
+  "short_name": "TaxiMeter GT",
+  "description": "Taxímetro profesional con GPS, estimación de rutas y finanzas",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1120",
+  "theme_color": "#facc15",
+  "lang": "es-GT",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3448/3448650.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3448/3448650.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
